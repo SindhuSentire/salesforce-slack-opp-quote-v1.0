@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Voltline: Opportunity to Quote Approval to signed quote lifecycle
+  Repo: voltline-opportunity-quote-approval-slack
+  Source org: quotePartnerSbx (se1789834219681). Every name below was checked against that org on 2026-12-15.
+
+  Retrieve: sf project retrieve start -x manifest/package.xml -o quotePartnerSbx
+  Deploy:   sf project deploy start -x manifest/package.xml -o <target> -l RunLocalTests
+
+  Notes
+  - Flow Quote_Send_Slack_Approval has NO active version in quotePartnerSbx (latest is v2).
+    Activate it before you retrieve, or set <status>Active</status> in the file, or nothing sends the Slack DM.
+  - Flow Quote_Approval_Outcome_Slack_Notification is active at v3 but the latest is v7.
+    A retrieve pulls the latest (v7, obsolete). Decide which version you want, activate it, then retrieve.
+  - Flow Quote_Accepted_Close_Opportunity has no active version. It is optional: activate it if signed quotes
+    should close the Opportunity.
+  - The Site Slack_Interactivity is Active in this org. In a new org, activate it by hand and set the Request URL in the Slack app.
+  - The CMDT record ships blank: enter the Slack signing secret after deploying.
+  - Shared with the WO repo: SlackApi, SlackPostJob, SlackPostMessageAction, Slack_API / Slack_Files, Slack_API_EC.
+  - Field names on Lead and Opportunity are Slack_Channel_ID__c (capital ID).
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+
+    <!-- ===== Data model ===== -->
+    <types>
+        <members>Slack_Approval__e</members>
+        <members>Slack_Approval_Setting__mdt</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <!-- Lead -->
+        <members>Lead.Slack_Channel_ID__c</members>
+        <members>Lead.Slack_Error__c</members>
+        <members>Lead.Slack_Invite_Id__c</members>
+        <members>Lead.Slack_Invite_Status__c</members>
+        <!-- Opportunity -->
+        <members>Opportunity.Slack_Channel_ID__c</members>
+        <members>Opportunity.Slack_Error__c</members>
+        <members>Opportunity.Slack_Invite_Id__c</members>
+        <members>Opportunity.Slack_Invite_Status__c</members>
+        <!-- Quote: share, sign, sync -->
+        <members>Quote.Signed_Quote_Received__c</members>
+        <members>Quote.Slack_Quote_File_Id__c</members>
+        <members>Quote.Slack_Quote_Message_Ts__c</members>
+        <members>Quote.Slack_Signed_File_Id__c</members>
+        <members>Quote.Slack_Sync_Error__c</members>
+        <!-- Platform event fields -->
+        <members>Slack_Approval__e.Action__c</members>
+        <members>Slack_Approval__e.Approver_Email__c</members>
+        <members>Slack_Approval__e.Quote_Id__c</members>
+        <members>Slack_Approval__e.Reason__c</members>
+        <members>Slack_Approval__e.Response_Url__c</members>
+        <members>Slack_Approval__e.Slack_User_Email__c</members>
+        <members>Slack_Approval__e.Slack_User_Id__c</members>
+        <!-- CMDT field -->
+        <members>Slack_Approval_Setting__mdt.Signing_Secret__c</members>
+        <!-- Signed file dedupe -->
+        <members>ContentVersion.Slack_File_Id__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <!-- Must contain Draft, In Review, Approved, Rejected, Presented, Accepted -->
+        <members>QuoteStatus</members>
+        <name>StandardValueSet</name>
+    </types>
+    <types>
+        <!-- Clear the secret value in the file before committing it -->
+        <members>Slack_Approval_Setting.Default</members>
+        <name>CustomMetadata</name>
+    </types>
+    <types>
+        <members>Quote-Quote Layout</members>
+        <name>Layout</name>
+    </types>
+
+    <!-- ===== Apex ===== -->
+    <types>
+        <!-- Slack core (shared) -->
+        <members>SlackApi</members>
+        <members>SlackPostJob</members>
+        <members>SlackPostMessageAction</members>
+        <members>SlackPostMessageActionTest</members>
+        <!-- Lead and Opportunity channels with the Slack Connect invite -->
+        <members>SlackLeadChannelService</members>
+        <members>SlackLeadChannelTest</members>
+        <members>LeadSlackTriggerHandler</members>
+        <members>LeadSlackNotifier</members>
+        <members>LeadSlackNotifierTest</members>
+        <members>SlackOppChannelService</members>
+        <members>SlackOppWelcomeJob</members>
+        <members>OpportunitySlackTriggerHandler</members>
+        <members>OpportunitySlackMessagesAction</members>
+        <!-- Quote approval in a Slack DM (Approve / Reject) -->
+        <members>QuoteApprovalSlackAction</members>
+        <members>SlackApprovalConfig</members>
+        <members>SlackSignature</members>
+        <members>SlackInteractivityRest</members>
+        <members>SlackApprovalEventHandler</members>
+        <members>SlackApprovalUpdateJob</members>
+        <members>SlackApprovalTests</members>
+        <!-- Quote PDF -->
+        <members>QuotePdfCreator</members>
+        <!-- Share, sign, sync -->
+        <members>QuoteSlackShareAction</members>
+        <members>SignedQuoteSync</members>
+        <members>SignedQuoteSyncJob</members>
+        <members>SignedQuoteWatcher</members>
+        <members>CheckSignedQuoteAction</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>LeadTrigger</members>
+        <members>OpportunityTrigger</members>
+        <members>SlackApprovalEventTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+
+    <!-- ===== Flows ===== -->
+    <types>
+        <members>Quote_Send_Slack_Approval</members>
+        <members>Quote_Approval_Outcome_Slack_Notification</members>
+        <members>Generate_PDF_when_Quote_status_updated_to_Presented</members>
+        <members>Share_Quote_on_Slack</members>
+        <members>Get_Quote_for_Customer_Response</members>
+        <members>Update_Quote_Status_from_Customer_Response</members>
+        <members>Quote_Accepted_Close_Opportunity</members>
+        <name>Flow</name>
+    </types>
+    <types>
+        <members>Quote.Share_Quote_on_Slack</members>
+        <name>QuickAction</name>
+    </types>
+
+    <!-- ===== Integrations ===== -->
+    <types>
+        <members>Slack_API_EC</members>
+        <name>ExternalCredential</name>
+    </types>
+    <types>
+        <members>Slack_API</members>
+        <members>Slack_Files</members>
+        <name>NamedCredential</name>
+    </types>
+    <types>
+        <!-- hooks.slack.com, for replies to response_url -->
+        <members>Slack_Response_Url</members>
+        <name>RemoteSiteSetting</name>
+    </types>
+    <types>
+        <!-- Approver's Slack member ID (U...), not a D... DM ID -->
+        <members>GM_Approver_Slack_Id</members>
+        <name>CustomLabel</name>
+    </types>
+    <types>
+        <!-- Public endpoint for button clicks: /services/apexrest/slack/interactivity -->
+        <members>Slack_Interactivity</members>
+        <name>CustomSite</name>
+    </types>
+
+    <!-- ===== Agent actions (Quote Response subagent) =====
+         The Voltline Install Assistant agent also includes Check_and_Sync_Signed_Quote and the customer-response actions.
+         It ships in the WO repo. Uncomment if this repo is deployed on its own:
+    <types><members>Voltline_Install_Assistant</members><name>Bot</name></types>
+    <types><members>Voltline_Install_Assistant_v6</members><name>GenAiPlannerBundle</name></types>
+    -->
+
+    <!-- ===== Access ===== -->
+    <types>
+        <members>Sales_Manager_For_Quote_Approval</members>
+        <members>Slack_Integration</members>
+        <members>Voltline_Slack_Demo</members>
+        <name>PermissionSet</name>
+    </types>
+
+    <version>65.0</version>
+</Package>

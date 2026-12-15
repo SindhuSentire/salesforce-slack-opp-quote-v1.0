@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Voltline: Work Order to Revenue lifecycle (with warehouse stock)
+  Repo: voltline-wo-to-revenue-slack
+  Source org: quotePartnerSbx (se1789834219681). Every name below was checked against that org on 2026-12-15.
+
+  Retrieve: sf project retrieve start -x manifest/package.xml -o quotePartnerSbx
+  Deploy:   sf project deploy start -x manifest/package.xml -o <target> -l RunLocalTests
+
+  Notes
+  - Shared with the Quote repo: SlackApi, SlackPostJob, SlackPostMessageAction, Slack_API / Slack_Files, Slack_API_EC.
+  - Credential secrets (bot token, Google API key) are not exported. Enter them after deploying.
+  - Most classes here have no test class in the org yet. Write the tests before a RunLocalTests deploy.
+  - The agent bundle also contains the Quote Response subagent (it is one agent). That is expected.
+  - Asset.Warranty_End_Date__c is kept for the layout. The engine itself reads the standard UsageEndDate.
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+
+    <!-- ===== Data model ===== -->
+    <types>
+        <members>Revenue_Recommendation__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <!-- Revenue_Recommendation__c -->
+        <members>Revenue_Recommendation__c.Account__c</members>
+        <members>Revenue_Recommendation__c.Asset__c</members>
+        <members>Revenue_Recommendation__c.Estimated_Value__c</members>
+        <members>Revenue_Recommendation__c.Offer_Type__c</members>
+        <members>Revenue_Recommendation__c.Opportunity__c</members>
+        <members>Revenue_Recommendation__c.Reason__c</members>
+        <members>Revenue_Recommendation__c.Rule_Key__c</members>
+        <members>Revenue_Recommendation__c.Status__c</members>
+        <members>Revenue_Recommendation__c.Talking_Points__c</members>
+        <!-- Asset: service insights -->
+        <members>Asset.Charger_Type__c</members>
+        <members>Asset.Fault_Count_90d__c</members>
+        <members>Asset.Has_Load_Management__c</members>
+        <members>Asset.Has_Maintenance_Plan__c</members>
+        <members>Asset.Has_Software_Subscription__c</members>
+        <members>Asset.Port_Count__c</members>
+        <members>Asset.Sessions_Last_30d__c</members>
+        <members>Asset.Utilization__c</members>
+        <members>Asset.Warranty_End_Date__c</members>
+        <members>Asset.Source_Opportunity__c</members>
+        <members>Asset.Slack_Channel_Id__c</members>
+        <!-- WorkOrder: Slack channel automation -->
+        <members>WorkOrder.Opportunity__c</members>
+        <members>WorkOrder.Slack_Channel_Id__c</members>
+        <members>WorkOrder.Slack_Last_Error__c</members>
+        <members>WorkOrder.Slack_Last_Sync_Ts__c</members>
+        <members>WorkOrder.Slack_Previous_Status__c</members>
+        <members>WorkOrder.Slack_Retry__c</members>
+        <members>WorkOrder.Slack_Sync_Status__c</members>
+        <!-- File sync dedupe -->
+        <members>ContentVersion.Slack_File_Id__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <!-- Must contain "Activation Successful", "Installation Completed", "Awaiting parts", "Completed" -->
+        <members>WorkOrderStatus</members>
+        <name>StandardValueSet</name>
+    </types>
+    <types>
+        <members>Revenue_Recommendation__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <members>Revenue_Recommendation__c-Revenue Recommendation Layout</members>
+        <!-- Optional: add the WorkOrder / Asset layouts your users actually use, for example
+             <members>WorkOrder-Work Order Layout</members>
+             <members>Asset-Asset Layout</members> -->
+        <name>Layout</name>
+    </types>
+
+    <!-- ===== Apex ===== -->
+    <types>
+        <!-- Slack core (shared) -->
+        <members>SlackApi</members>
+        <members>SlackPostJob</members>
+        <members>SlackPostMessageAction</members>
+        <members>SlackPostMessageActionTest</members>
+        <!-- WO channel: file sync and archive at close -->
+        <members>SlackFileSyncJob</members>
+        <members>SlackArchiveTimer</members>
+        <members>SlackArchiveScheduler</members>
+        <members>SlackAdminArchiveAction</members>
+        <!-- Warehouse (UC2) -->
+        <members>WarehouseStockAction</members>
+        <!-- Service revenue (UC3) -->
+        <members>RevenueRecommendationEngine</members>
+        <members>RevenueRecommendationAction</members>
+        <members>CreateOppFromRecommendationAction</members>
+        <members>ShareServiceOfferAction</members>
+        <name>ApexClass</name>
+    </types>
+
+    <!-- ===== Flows ===== -->
+    <types>
+        <!-- WO saved, then channel created and teams invited -->
+        <members>Work_Order_Slack_Create_RecWork_Order_Slack_Create_Record_Triggeredord_Triggered</members>
+        <members>Work_Order_Slack_Automation_Record_Triggered</members>
+        <members>Work_Order_Slack_Automation_Autolaunched</members>
+        <members>Work_Order_Slack_Capture_Previous_Status_Before_Save</members>
+        <members>Work_Order_Slack_Error_Logger_Autolaunched</members>
+        <members>Work_Order_Slack_Invite_Managers</members>
+        <members>Work_Order_Slack_Archive_Channel</members>
+        <members>Sync_Slack_files</members>
+        <!-- Agentic prompts: status, summary, update status -->
+        <members>WO_MCP_Get_Work_Order_Status</members>
+        <members>WO_MCP_Update_Work_Order_Status</members>
+        <members>Update_Work_Order_Status_from_Slack</members>
+        <!-- Warehouse and asset alerts (uses label Slack_Service_Warehouse_Channel) -->
+        <members>Asset_Slack_status_alerts</members>
+        <!-- Activation Successful, then revenue recommendations -->
+        <members>WO_Completed_Revenue_Recommendations</members>
+        <name>Flow</name>
+    </types>
+    <types>
+        <members>WorkOrder.Sync_Slack_Files</members>
+        <name>QuickAction</name>
+    </types>
+
+    <!-- ===== Integrations ===== -->
+    <types>
+        <!-- Called by the Work_Order_Slack_* flows -->
+        <members>SlackConnectAPI</members>
+        <members>SlackMessageAPI</members>
+        <members>SlackShareAPI</members>
+        <name>ExternalServiceRegistration</name>
+    </types>
+    <types>
+        <members>Slack_API_EC</members>
+        <members>Slack_Connect_EC</members>
+        <members>Slack_Admin_Archive_EC</members>
+        <members>Google_Sheets_EC</members>
+        <name>ExternalCredential</name>
+    </types>
+    <types>
+        <members>Slack_API</members>
+        <members>Slack_Files</members>
+        <members>Slack_Connect_API</members>
+        <members>Slack_Admin_Archive_API</members>
+        <members>Google_Sheets</members>
+        <name>NamedCredential</name>
+    </types>
+    <types>
+        <!-- Set these values per org after deploying -->
+        <members>ERP_Spreadsheet_Id</members>
+        <members>Service_Revenue_Channel_Id</members>
+        <members>Slack_Service_Warehouse_Channel</members>
+        <name>CustomLabel</name>
+    </types>
+
+    <!-- ===== Agent: Voltline Install Assistant ===== -->
+    <types>
+        <members>Voltline_Install_Assistant</members>
+        <name>Bot</name>
+    </types>
+    <types>
+        <members>Voltline_Install_Assistant_v6</members>
+        <name>GenAiPlannerBundle</name>
+    </types>
+
+    <!-- ===== Access ===== -->
+    <types>
+        <members>Voltline_Slack_Demo</members>
+        <members>Voltline_Agent_Access</members>
+        <members>Slack_Integration</members>
+        <name>PermissionSet</name>
+    </types>
+
+    <version>65.0</version>
+</Package>
